@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      issues: write # closes the issue that the pull request names
       pull-requests: write
     steps:
       - run: gh pr merge --auto --rebase "$PR"

@@ -1,0 +1,22 @@
+openapi: 3.1.0
+info:
+  title: small
+  version: 0.0.0
+paths:
+  /small/v1/things/{id}:
+    get:
+      operationId: getThing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: the thing, since 2026-12-22
+          content:
+            application/json:
+              schema:
+                type: [string, "null"]
+                example: 2026-12-22

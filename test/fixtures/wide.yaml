@@ -1,0 +1,110 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "wide", "version": "0.0.0" },
+  "paths": {
+    "/wide/v1/chat": {
+      "post": {
+        "parameters": [
+          { "name": "Odin-Trace", "in": "header", "schema": { "type": "string", "const": "facts" } },
+          { "name": "Odin-Tag-{name}", "in": "header", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "properties": { "stream": { "type": "boolean" } } } } }
+        },
+        "responses": {
+          "200": {
+            "description": "an answer or a stream of it",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Reply" } },
+              "text/event-stream": { "schema": { "type": "string" } }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/wide/v1/live": {
+      "get": {
+        "operationId": "live",
+        "parameters": [{ "name": "tag.{n}", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "events", "content": { "text/event-stream": {} } } }
+      }
+    },
+    "/wide/token": {
+      "post": {
+        "operationId": "token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["grant"],
+                "properties": { "grant": { "type": "string" }, "code": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "revoked" } }
+      }
+    },
+    "/wide/v1/commits": {
+      "post": {
+        "operationId": "commit",
+        "parameters": [{ "name": "Idempotency-Key", "in": "header", "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["changes"],
+                "properties": { "changes": { "type": "array", "items": { "type": "string" } } },
+                "additionalProperties": { "type": "string", "format": "binary" }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "done", "content": { "application/json": { "schema": {} } } } }
+      }
+    },
+    "/wide/v1/pictures/{id}": {
+      "get": {
+        "operationId": "getPicture",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "the picture",
+            "content": {
+              "image/png": { "schema": { "type": "string", "format": "binary" } },
+              "image/gif": { "schema": { "type": "string", "format": "binary" } }
+            }
+          }
+        }
+      }
+    },
+    "/wide/authorize": {
+      "get": { "operationId": "authorize", "responses": { "302": { "description": "a page" } } }
+    }
+  },
+  "components": {
+    "responses": {
+      "Error": { "description": "no", "content": { "application/json": { "schema": { "type": "object" } } } }
+    },
+    "schemas": {
+      "Reply": {
+        "type": "object",
+        "required": ["id", "role", "state", "note", "list"],
+        "properties": {
+          "id": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+          "role": { "type": "string", "const": "assistant" },
+          "state": { "type": ["string", "integer"] },
+          "note": { "type": "string", "nullable": true },
+          "list": { "type": "array" }
+        },
+        "additionalProperties": { "type": "integer" }
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "name": "@iraven/odin",
+  "version": "0.6.1",
+  "description": "The TypeScript and JavaScript library for Odin, the back end for AI agents: sign-in, model calls, traces, prompts and each user's own data.",
+  "keywords": [
+    "ai-agents",
+    "llm",
+    "llm-gateway",
+    "tracing",
+    "oauth2",
+    "odin"
+  ],
+  "homepage": "https://odin.iraven.io",
+  "bugs": "https://github.com/iRavenIO/odin-js/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iRavenIO/odin-js.git"
+  },
+  "license": "Apache-2.0",
+  "author": "iRaven <info@iraven.io> (https://iraven.io)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.16"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "gen": "node scripts/gen.mjs",
+    "check": "tsc -p tsconfig.json && node scripts/gen.mjs --check",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

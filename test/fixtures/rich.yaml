@@ -1,0 +1,105 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "rich", "version": "0.0.0" },
+  "paths": {
+    "/rich/v1/spaces/{space}/files/{file}": {
+      "parameters": [{ "name": "space", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": {
+        "operationId": "getFile",
+        "parameters": [
+          { "name": "file", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/FileId" } },
+          { "name": "version", "in": "query", "schema": { "type": "integer" } },
+          { "name": "odin-trace-id", "in": "header", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "bytes",
+            "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "default": {
+            "description": "error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putFile",
+        "parameters": [
+          { "name": "file", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "base", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/octet-stream": {} } },
+        "responses": { "204": { "description": "stored" } }
+      }
+    },
+    "/rich/v1/items": {
+      "post": {
+        "operationId": "createItem",
+        "parameters": [{ "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NewItem" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "made",
+            "headers": { "odin-request-id": { "schema": { "type": "string" } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listItems",
+        "parameters": [
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "maximum": 200, "default": 50 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "a page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items", "next_cursor"],
+                  "properties": {
+                    "items": { "type": "array", "items": { "$ref": "#/components/schemas/Item" } },
+                    "next_cursor": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rich/v1/ping": {
+      "get": { "operationId": "ping", "responses": { "204": { "description": "up" } } }
+    }
+  },
+  "components": {
+    "schemas": {
+      "FileId": { "type": "string" },
+      "Error": { "type": "object", "properties": { "details": {} } },
+      "NewItem": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "kind": { "type": "string", "enum": ["note", "task"], "default": "note" },
+          "colour": { "type": ["string", "null"], "enum": ["red", null] },
+          "labels": { "type": "object", "additionalProperties": { "type": "string" } },
+          "score": { "type": "number" },
+          "done": { "type": "boolean" },
+          "extra": { "type": "object" }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "type": "string" }, "parent": { "$ref": "#/components/schemas/Item" } }
+      }
+    }
+  }
+}

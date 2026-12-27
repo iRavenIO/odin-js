@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sign-in of @iraven/odin</title>
+  </head>
+  <body>
+    <p id="who">loading</p>
+    <button id="in">Sign in</button>
+    <button id="out">Sign out</button>
+    <script type="module">
+      import { Odin } from './dist/index.js';
+
+      const app = new URL('./', import.meta.url);
+      const odin = new Odin({
+        baseUrl: app.origin,
+        clientId: new URL(location.href).searchParams.get('client') ?? sessionStorage.getItem('client'),
+        redirectUri: new URL('callback', app).href,
+        postLogoutRedirectUri: app.href,
+      });
+      sessionStorage.setItem('client', odin.clientId);
+      const show = (user) => (document.querySelector('#who').textContent = user ? user.name : 'signed out');
+      odin.auth.onChange(show);
+      odin.auth.ready().then(show, (error) => (document.querySelector('#who').textContent = error.message));
+      document.querySelector('#in').onclick = () => odin.auth.signIn();
+      document.querySelector('#out').onclick = () => odin.auth.signOut();
+    </script>
+  </body>
+</html>

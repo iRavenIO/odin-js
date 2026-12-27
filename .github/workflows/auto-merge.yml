@@ -37,7 +37,13 @@ jobs:
     steps:
       - name: Turn auto-merge on
         if: github.event_name == 'pull_request'
-        run: gh pr merge --auto --rebase "$PR"
+        run: |
+          # Another merge in the same second makes GitHub refuse this one, so try again.
+          for _ in 1 2 3 4; do
+            gh pr merge --auto --rebase "$PR" && exit 0
+            sleep 5
+          done
+          exit 1
         env:
           PR: ${{ github.event.pull_request.number }}
       - name: Close the linked issues once it is merged

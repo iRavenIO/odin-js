@@ -154,6 +154,8 @@ A function of `raw` whose name ends in `_stream` gives an `EventStream`, to read
 
 GitHub runs the checks and the tests for each pull request. A tag such as `0.6.1` runs them again and makes the release.
 
+`npm run e2e` needs `npm run build` and `npx playwright install` first. `e2e/trace.spec.ts` needs nothing else. `e2e/signin.spec.ts` needs a running Odin with its address in `ODIN_BASE_URL`, a public client in `ODIN_E2E_CLIENT_ID`, and a user in `ODIN_E2E_EMAIL` and `ODIN_E2E_PASSWORD`.
+
 A change is welcome as a pull request with a test that fails without it. Run `npm run check`, `npm run build` and `npm test` before you open one. A person looks at it before it is merged. Report a security problem in private, under Security, Report a vulnerability.
 
 ## Licence

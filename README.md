@@ -148,6 +148,7 @@ A function of `raw` whose name ends in `_stream` gives an `EventStream`, to read
 |---|---|
 | `npm ci` | gets the tools |
 | `npm run check` | checks the types, and that `src/raw` matches `api/` |
+| `npm run build` | compiles the package into `dist` |
 | `npm test` | runs the tests, against servers on the loopback address |
 | `npm run gen` | writes `src/raw` from `api/` |
 

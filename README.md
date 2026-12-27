@@ -150,6 +150,7 @@ A function of `raw` whose name ends in `_stream` gives an `EventStream`, to read
 | `npm run check` | checks the types, and that `src/raw` matches `api/` |
 | `npm run build` | compiles the package into `dist` |
 | `npm test` | runs the tests, against servers on the loopback address |
+| `npm run e2e` | runs the tests of `e2e` in a browser |
 | `npm run gen` | writes `src/raw` from `api/` |
 
 GitHub runs the checks and the tests for each pull request. A tag such as `0.6.1` runs them again and makes the release.

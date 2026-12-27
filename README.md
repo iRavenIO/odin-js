@@ -153,7 +153,7 @@ A function of `raw` whose name ends in `_stream` gives an `EventStream`, to read
 
 GitHub runs the checks and the tests for each pull request. A tag such as `0.6.1` runs them again and makes the release.
 
-A change is welcome as a pull request with a test that fails without it. Report a security problem in private, under Security, Report a vulnerability.
+A change is welcome as a pull request with a test that fails without it. A person looks at it before it is merged. Report a security problem in private, under Security, Report a vulnerability.
 
 ## Licence
 

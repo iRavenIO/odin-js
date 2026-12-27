@@ -48,9 +48,11 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
       - name: Close the linked issues once it is merged
         env:
-          SHA: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          pr=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq "[.[] | select(.head.sha == \"$SHA\")][0].number // empty")
+          pr=${PR:-$(gh pr list --state all --head "$BRANCH" --json number,headRefOid --jq "[.[] | select(.headRefOid == \"$SHA\")][0].number // empty")}
           [ -n "$pr" ] || { echo "No pull request for this commit."; exit 0; }
           for _ in $(seq 12); do
             state=$(gh pr view "$pr" --json state,autoMergeRequest --jq 'if .state == "OPEN" and .autoMergeRequest == null then "WAITS" else .state end')

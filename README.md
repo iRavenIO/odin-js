@@ -13,7 +13,7 @@ It runs on Node 20.16 or later, Deno, Bun and in browsers, and needs no other pa
 
 ## Install
 
-You need the address of an Odin installation, version 0.6.1 for all that is here. The code of Odin itself is in [iRavenIO/odin](https://github.com/iRavenIO/odin) and the repositories beside it; there is no release of the servers to install yet. [odin.iraven.io](https://odin.iraven.io) says what works. The package is not on npm yet, so take it from the release:
+You need the address of an Odin installation, version 0.6.1 or later for all that is here. The code of Odin itself is in [iRavenIO/odin](https://github.com/iRavenIO/odin) and the repositories beside it. [Install](https://odin.iraven.io/docs/install/) says how to install it. [odin.iraven.io](https://odin.iraven.io) says what works. The package is not on npm yet, so take it from the release:
 
 ```sh
 npm install https://github.com/iRavenIO/odin-js/releases/download/0.6.1/iraven-odin-0.6.1.tgz

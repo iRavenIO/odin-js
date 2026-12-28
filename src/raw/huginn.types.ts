@@ -640,7 +640,7 @@ export interface paths {
         put?: never;
         /**
          * Start a job
-         * @description Needs huginn.jobs.write, or a signed-in user. A job passes what a call passes: rate limits, rules, input guards and ceilings; the estimate is held until the job ends. Kind batch (provider anthropic): body {"requests": [{"custom_id", "params"}]} of the Message Batches API. Kind video (provider minimax): body {"content", "resolution", "duration"} of the V2 video API. 400 invalid_request for a kind that no provider runs; 502 upstream_error when the provider refused (nothing is held) or did not say whether it took the job (the job is listed as failed and counted).
+         * @description With the header Idempotency-Key the same request from the same caller gives the job of the first, in the state it has now, also when it failed: nothing is held and no provider is asked. Another request under the key is 409 idempotency_conflict. The key holds as long as the job is kept; a request that was refused before a provider took it leaves no job and frees its key, also for a repeat that was answered with that job while it ran. Needs huginn.jobs.write, or a signed-in user. A job passes what a call passes: rate limits, rules, input guards and ceilings; the estimate is held until the job ends. Kind batch (provider anthropic): body {"requests": [{"custom_id", "params"}]} of the Message Batches API. Kind video (provider minimax): body {"content", "resolution", "duration"} of the V2 video API. 400 invalid_request for a kind that no provider runs; 502 upstream_error when the provider refused (nothing is held) or did not say whether it took the job (the job is listed as failed and counted).
          */
         post: operations["createJob"];
         delete?: never;
@@ -1096,11 +1096,11 @@ export interface components {
             /** @description the ceilings and the budget that the first candidate, or the one that is refused, is held in, as ceilings/state shows them */
             ceilings: {
                 /** @enum {string} */
-                subject_kind: "installation" | "group" | "user" | "key" | "provider";
-                /** @description empty for the installation, for a group, and for a user or a key that the request does not name */
+                subject_kind: "installation" | "group" | "user" | "key" | "provider" | "run";
+                /** @description empty for the installation, for a group, for a run, and for a user or a key that the request does not name */
                 subject_id: string;
                 /** @enum {string} */
-                window: "day" | "week" | "month";
+                window: "day" | "week" | "month" | "run";
                 /** Format: int64 */
                 limit_credits: number;
                 /** Format: int64 */
@@ -1664,6 +1664,10 @@ export interface components {
             /** Format: int64 */
             created: number;
             owned_by: string;
+            /** @description the doors that at least one enabled model of the name serves, those of its first model first, in their order */
+            doors: string[];
+            /** @description how many enabled models the name has */
+            models: number;
         };
     };
     responses: never;
@@ -4130,7 +4134,7 @@ export interface operations {
                     path?: string;
                     /** @description the body of the call as it would be sent; the whole request is at most 1 MiB. It is not kept, logged or shown. */
                     body: unknown;
-                    /** @description only those that decide something: accept, content-type, anthropic-version, anthropic-beta, openai-beta, odin-policy, odin-model, odin-provider, odin-no-fallback, odin-cache. Any other is refused, so that no credential is written here. */
+                    /** @description only those that decide something: accept, content-type, anthropic-version, anthropic-beta, openai-beta, odin-policy, odin-model, odin-provider, odin-no-fallback, odin-cache, odin-run-ceiling. Any other is refused, so that no credential is written here. */
                     headers?: {
                         [key: string]: string;
                     };
@@ -6799,7 +6803,9 @@ export interface operations {
     createJob: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -7201,7 +7207,7 @@ export interface operations {
                 "Odin-User"?: string;
                 /** @description replaces the policy at both levels for this call. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Policy"?: string;
-                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override; empty counts as not sent. */
+                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override, or huginn.route.same_model, which gives this header alone and no model outside the chain; empty counts as not sent. */
                 "Odin-Model"?: string;
                 /** @description only this provider's routes; one that serves nothing of the call answers 503 model_unavailable. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Provider"?: string;
@@ -7219,6 +7225,8 @@ export interface operations {
                 "Odin-Session-Id"?: string;
                 /** @description the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored */
                 "Odin-Prompt"?: string;
+                /** @description credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run. */
+                "Odin-Run-Ceiling"?: number;
             };
             path?: never;
             cookie?: never;
@@ -7367,7 +7375,7 @@ export interface operations {
                 "Odin-User"?: string;
                 /** @description replaces the policy at both levels for this call. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Policy"?: string;
-                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override; empty counts as not sent. */
+                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override, or huginn.route.same_model, which gives this header alone and no model outside the chain; empty counts as not sent. */
                 "Odin-Model"?: string;
                 /** @description only this provider's routes; one that serves nothing of the call answers 503 model_unavailable. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Provider"?: string;
@@ -7385,6 +7393,8 @@ export interface operations {
                 "Odin-Session-Id"?: string;
                 /** @description the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored */
                 "Odin-Prompt"?: string;
+                /** @description credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run. */
+                "Odin-Run-Ceiling"?: number;
             };
             path?: never;
             cookie?: never;
@@ -7526,7 +7536,7 @@ export interface operations {
                 "Odin-User"?: string;
                 /** @description replaces the policy at both levels for this call. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Policy"?: string;
-                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override; empty counts as not sent. */
+                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override, or huginn.route.same_model, which gives this header alone and no model outside the chain; empty counts as not sent. */
                 "Odin-Model"?: string;
                 /** @description only this provider's routes; one that serves nothing of the call answers 503 model_unavailable. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Provider"?: string;
@@ -7544,6 +7554,8 @@ export interface operations {
                 "Odin-Session-Id"?: string;
                 /** @description the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored */
                 "Odin-Prompt"?: string;
+                /** @description credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run. */
+                "Odin-Run-Ceiling"?: number;
             };
             path?: never;
             cookie?: never;
@@ -7684,7 +7696,7 @@ export interface operations {
                 "Odin-User"?: string;
                 /** @description replaces the policy at both levels for this call. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Policy"?: string;
-                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override; empty counts as not sent. */
+                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override, or huginn.route.same_model, which gives this header alone and no model outside the chain; empty counts as not sent. */
                 "Odin-Model"?: string;
                 /** @description only this provider's routes; one that serves nothing of the call answers 503 model_unavailable. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Provider"?: string;
@@ -7702,6 +7714,8 @@ export interface operations {
                 "Odin-Session-Id"?: string;
                 /** @description the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored */
                 "Odin-Prompt"?: string;
+                /** @description credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run. */
+                "Odin-Run-Ceiling"?: number;
             };
             path?: never;
             cookie?: never;
@@ -7838,7 +7852,7 @@ export interface operations {
                 "Odin-User"?: string;
                 /** @description replaces the policy at both levels for this call. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Policy"?: string;
-                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override; empty counts as not sent. */
+                /** @description only this model of the name's chain, by its slug; any enabled model with the right huginn.route.any_model, else 403 for a slug outside the chain. Needs the right huginn.route.override, or huginn.route.same_model, which gives this header alone and no model outside the chain; empty counts as not sent. */
                 "Odin-Model"?: string;
                 /** @description only this provider's routes; one that serves nothing of the call answers 503 model_unavailable. Needs the right huginn.route.override; empty counts as not sent. */
                 "Odin-Provider"?: string;
@@ -7856,6 +7870,8 @@ export interface operations {
                 "Odin-Session-Id"?: string;
                 /** @description the prompt used, as <name>@<version>; the name has the form of a trace id and the version is a number; else it is ignored */
                 "Odin-Prompt"?: string;
+                /** @description credits that the run named by odin-tag-run may cost: the first amount holds, and every later call with that tag is held against it, for the user or for a key without one, until 24 hours after the last. Needs the right huginn.ceiling.run, else 403; without the tag or with another value than a whole number from 1 it is 400. A refusal is 429 ceiling_reached with subject_kind run. */
+                "Odin-Run-Ceiling"?: number;
             };
             path: {
                 driver: string;

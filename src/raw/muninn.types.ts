@@ -706,7 +706,7 @@ export interface paths {
         put?: never;
         /**
          * Make a shared space.
-         * @description For a member, or a key, with muninn.shared.manage. name and read are needed. A name that is taken is 409 version_conflict. A group that is not there, or a group that may write and not read, is 400 invalid_request with field, reason and groups. While Muninn cannot tell which groups there are, a list that names groups is 503 store_unavailable. After another error the same request a little later finishes what was begun.
+         * @description For a member, or a key, with muninn.shared.manage. name and read are needed. A name that is taken is 409 version_conflict. While another request makes a space of that name it is 503 store_unavailable with reason busy. A group that is not there, or a group that may write and not read, is 400 invalid_request with field, reason and groups. While Muninn cannot tell which groups there are, a list that names groups is 503 store_unavailable. At most 1,000 that are not removed: one more is 400 invalid_request with reason too_many and max. After another error the same request a little later finishes what was begun.
          */
         post: operations["createSharedSpace"];
         delete?: never;
@@ -1423,7 +1423,7 @@ export interface components {
             version: number;
             commit: number;
             /** @description rows that the statements changed themselves, without those of triggers */
-            changed: number;
+            changed: number | null;
         };
         SqlCreate: {
             path: string;
@@ -2471,7 +2471,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description a repeated request with it gets the first answer */
+                /** @description a repeat within 24 hours changes nothing again and gets the first answer; changed is null when only the commit is known any more */
                 "Idempotency-Key"?: string;
             };
             path: {
@@ -2643,7 +2643,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description a repeated request with it gets the first answer */
+                /** @description a repeat within 24 hours gets the first answer, finishes a removal that broke off, and leaves alone a collection that was made at the path since */
                 "Idempotency-Key"?: string;
             };
             path: {
@@ -2710,7 +2710,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description a repeated request with it gets the first answer */
+                /** @description a repeat within 24 hours deletes nothing more and gets the first answer; deleted is null when only the commit is known any more */
                 "Idempotency-Key"?: string;
             };
             path: {
@@ -2735,7 +2735,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         commit: number;
-                        deleted: number;
+                        deleted: number | null;
                     };
                 };
             };
@@ -2919,6 +2919,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                /** @description a repeat within 24 hours answers 204 too */
                 "Idempotency-Key"?: string;
             };
             path: {
@@ -3303,7 +3304,10 @@ export interface operations {
     createTemplateVersion: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description a repeat within 24 hours gets the first answer; with it the answer leaves out the steps */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };

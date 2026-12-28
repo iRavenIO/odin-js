@@ -859,7 +859,7 @@ export interface paths {
         head?: never;
         /**
          * A change of a dataset (saga.evals.write)
-         * @description A field that is left out or null stays as it is.
+         * @description A field that is left out or null stays as it is. The held-out part is named once: after that 409 held_out_fixed. While any experiment, also one removed since 0.7, took items that can be in the part, 409 held_out_seen; make a new dataset then.
          */
         patch: operations["changeDataset"];
         trace?: never;
@@ -916,7 +916,7 @@ export interface paths {
         put?: never;
         /**
          * Adds the calls that a filter selects (saga.evals.write, saga.traces.read and saga.content.read)
-         * @description The last 24 hours when the filter names no range. A call that is an item already is not added again.
+         * @description The last 24 hours when the filter names no range. A call that is an item already is not added again, and a call of an experiment or a judge is never added.
          */
         post: operations["createDatasetItemsFromTrace"];
         delete?: never;
@@ -996,7 +996,7 @@ export interface paths {
         put?: never;
         /**
          * The score that a judge would give a span; it is not stored (saga.evals.write and saga.content.read)
-         * @description 429 rate_limited over 30 requests a minute.
+         * @description 429 rate_limited over 30 requests a minute. 502 upstream_error with the reason unreadable when the answer of the model was not one complete JSON object with a value; help then says what can be done.
          */
         post: operations["tryJudge"];
         delete?: never;
@@ -1015,7 +1015,10 @@ export interface paths {
         /** The experiments, the newest first (saga.config.read) */
         get: operations["listExperiments"];
         put?: never;
-        /** A new experiment on the present version of a dataset (saga.evals.write) */
+        /**
+         * A new experiment on the present version of a dataset (saga.evals.write)
+         * @description Calls the target once for each item. No answer comes from a cache. With target.system each call has this text as its only system message, and an item whose chat is longer than one question is left out and counted in skipped. The answer has the digest of the text and not the text. In a dataset with a held-out part an experiment takes exactly that part or nothing of it, else 409 held_out_mixed; without parts it takes the rest and says in left_out how many items it left. 503 groups_not_ready while items from before the groups have none.
+         */
         post: operations["createExperiment"];
         delete?: never;
         options?: never;
@@ -1032,7 +1035,7 @@ export interface paths {
         };
         /**
          * Experiments side by side (saga.config.read and saga.traces.read)
-         * @description 2 to 5 ids with a comma between them. At most 500 items that differ.
+         * @description Either ids, 2 to 5 with a comma between them, or before and after, 1 to 5 each: the tries of the first version and those of the second. At most 500 items that differ. With before, after, score and better the answer also has a result: whether the difference can be chance, by an exact test on the cases, in a word and in sentences. A case is a group of items. All experiments must be finished and differ in their target alone, else 400 not_comparable with the field. Only scores that a judge of the experiments gave count. A case where one side gave no answer counts as the worst score for that side.
          */
         get: operations["getExperimentsCompare"];
         put?: never;
@@ -1050,7 +1053,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One experiment (saga.config.read); its rows need saga.traces.read, and their output saga.content.read */
+        /**
+         * One experiment (saga.config.read); its rows need saga.traces.read, and their output saga.content.read
+         * @description The text of target.system is in the answer only for a caller who holds saga.content.read. Everybody else gets target.system_sha256.
+         */
         get: operations["getExperiment"];
         put?: never;
         post?: never;
@@ -1087,7 +1093,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Lets an experiment go on; good rows stay (saga.evals.write) */
+        /**
+         * Lets an experiment go on; good rows stay (saga.evals.write)
+         * @description Failed calls are made again. An item to which the model gave no answer is finished and is not asked again.
+         */
         post: operations["continueExperiment"];
         delete?: never;
         options?: never;
@@ -1859,6 +1868,35 @@ export interface components {
             version: number;
             items: number;
             edit_version: number;
+            held_out?: components["schemas"]["Parts"];
+            sizes?: components["schemas"]["DatasetSizes"];
+        };
+        /** @description Some of the parts of a dataset, cut by group. The part of a group is the first 8 bytes of SHA-256 over the id of the dataset, a line feed and the group, read as a big-endian number, modulo of. testdata/parts.json has examples. */
+        Parts: {
+            of: number;
+            take: number[];
+        };
+        PartSize: {
+            items: number;
+            groups: number;
+            shows: components["schemas"]["Shows"];
+        };
+        /** @description How often a comparison on so many cases ends as better when the second version is much better, worked out by tools/enough. The rows are those of the largest number of cases that the part has, for one try a case and for two. */
+        Shows: {
+            rows: {
+                cases: number;
+                tries: number;
+                /** @description the share when good answers rise from 7 to 9 in 10 */
+                from_7_to_9: number;
+                from_6_to_8: number;
+            }[];
+            sentences: string[];
+        };
+        /** @description Only in the answer about one dataset, and not while items have no group. all stands there without a held-out part, the others with one. */
+        DatasetSizes: {
+            all?: components["schemas"]["PartSize"];
+            held_out?: components["schemas"]["PartSize"];
+            rest?: components["schemas"]["PartSize"];
         };
         DatasetList: {
             datasets: components["schemas"]["Dataset"][];
@@ -1867,11 +1905,13 @@ export interface components {
         NewDataset: {
             name: string;
             description?: string;
+            held_out?: components["schemas"]["Parts"];
         };
         DatasetChange: {
             version: number;
             name?: string;
             description?: string;
+            held_out?: components["schemas"]["Parts"];
         };
         DatasetItem: {
             id: string;
@@ -1883,6 +1923,8 @@ export interface components {
             from_span: string;
             /** Format: date-time */
             added_at: string;
+            /** @description a hash that items of one session or one question share */
+            group: string;
         };
         DatasetItemList: {
             items: components["schemas"]["DatasetItem"][];
@@ -1893,6 +1935,8 @@ export interface components {
             input: Record<string, unknown> | unknown[] | string;
             expected?: Record<string, unknown> | unknown[] | string;
             meta?: Record<string, unknown>;
+            /** @description items with the same text are one case; without it those with the same first question are */
+            group?: string;
         };
         NewDatasetItems: {
             items: components["schemas"]["NewDatasetItem"][];
@@ -1912,6 +1956,8 @@ export interface components {
         Judge: {
             id: string;
             name: string;
+            /** @description Says that at least one answer of the last day was not one complete JSON object with a value and gave no score, and what can be done. It is null without such an answer and after a change of the judge. */
+            problem: string | null;
             model_name: string;
             instruction: string;
             config: string;
@@ -1964,6 +2010,23 @@ export interface components {
             model?: string;
             provider?: string;
             prompt?: components["schemas"]["TargetPrompt"];
+            system?: components["schemas"]["TargetSystem"];
+            /** @description SHA-256 of the system text in hex */
+            readonly system_sha256?: string;
+            /** @description With a system text the tools of an item and its form of the answer are removed from the call. true keeps them. An answer that calls a tool counts as no_answer. */
+            keep_tools?: boolean;
+            /** @description With a system text also runs the items whose chat is longer than one question */
+            all_items?: boolean;
+        };
+        /** @description The system text of every call, in place of the item's own. Not together with a prompt. */
+        TargetSystem: {
+            /** @description at most 64 KiB of UTF-8 */
+            text: string;
+        };
+        Skipped: {
+            items: number;
+            /** @enum {string} */
+            reason: "longer_chat";
         };
         CallSettings: {
             temperature?: number;
@@ -1984,9 +2047,16 @@ export interface components {
              * @enum {string}
              */
             reason: "" | "evals_key_missing" | "part_missing" | "row_not_written";
+            /** @description the items to run; one that is left out stops counting when the run comes to it */
             total: number;
             done: number;
             failed: number;
+            skipped?: components["schemas"]["Skipped"];
+            parts?: components["schemas"]["Parts"];
+            /** @description it takes exactly the held-out part of the dataset */
+            held_out: boolean;
+            /** @description the items of the held-out part that it left because it asked for no parts */
+            left_out: number;
             made_by: string;
             /** Format: date-time */
             created_at: string;
@@ -2014,6 +2084,7 @@ export interface components {
             target: components["schemas"]["Target"];
             settings?: components["schemas"]["CallSettings"];
             judges?: string[];
+            parts?: components["schemas"]["Parts"];
         };
         ExperimentSide: {
             id: string;
@@ -2034,6 +2105,35 @@ export interface components {
             experiments: components["schemas"]["ExperimentSide"][];
             differ: components["schemas"]["ExperimentDiffers"][];
             truncated?: boolean;
+            result?: components["schemas"]["ComparisonResult"];
+            before?: components["schemas"]["ComparisonSide"];
+            after?: components["schemas"]["ComparisonSide"];
+        };
+        ComparisonSide: {
+            experiments: string[];
+            /** @description the mean length of the answers in characters */
+            answer_chars: number;
+            credits: number;
+        };
+        ComparisonResult: {
+            /** @enum {string} */
+            result: "better" | "worse" | "not_shown" | "too_few";
+            /** @description a result needs a share of 1 in this many or less */
+            bar: number;
+            /**
+             * @description what the counted score comes from
+             * @enum {string}
+             */
+            source: "judge_unchecked" | "check";
+            cases: number;
+            /** @description cases on which the second version scored higher */
+            higher: number;
+            lower: number;
+            same: number;
+            left_out: number;
+            /** @description if both versions were equally good a result this far to one side or the other would come up 1 time in this many */
+            one_in: number;
+            sentences: string[];
         };
     };
     responses: {
@@ -3824,6 +3924,10 @@ export interface operations {
         parameters: {
             query?: {
                 version?: number;
+                /** @description into how many parts the groups are cut */
+                of?: number;
+                /** @description the numbers of the parts to list with commas between them */
+                take?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -4098,6 +4202,8 @@ export interface operations {
     listExperiments: {
         parameters: {
             query?: {
+                /** @description only the experiments of exactly this name */
+                name?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -4146,8 +4252,16 @@ export interface operations {
     };
     getExperimentsCompare: {
         parameters: {
-            query: {
-                ids: string;
+            query?: {
+                ids?: string;
+                before?: string;
+                after?: string;
+                /** @description the id of the score config that counts */
+                score?: string;
+                /** @description which side of the score is good; required with score */
+                better?: "higher" | "lower";
+                /** @description the judge whose scores count; required when more than one gives the config */
+                by?: string;
             };
             header?: never;
             path?: never;

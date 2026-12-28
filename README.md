@@ -13,10 +13,10 @@ It runs on Node 20.16 or later, Deno, Bun and in browsers, and needs no other pa
 
 ## Install
 
-You need the address of an Odin installation, version 0.6.1 or later for all that is here. The code of Odin itself is in [iRavenIO/odin](https://github.com/iRavenIO/odin) and the repositories beside it. [Install](https://odin.iraven.io/docs/install/) says how to install it. [odin.iraven.io](https://odin.iraven.io) says what works. The package is not on npm yet, so take it from the release:
+You need the address of an Odin installation, version 0.7.0 or later for all that is here. The code of Odin itself is in [iRavenIO/odin](https://github.com/iRavenIO/odin) and the repositories beside it. [Install](https://odin.iraven.io/docs/install/) says how to install it. [odin.iraven.io](https://odin.iraven.io) says what works. The package is not on npm yet, so take it from the release:
 
 ```sh
-npm install https://github.com/iRavenIO/odin-js/releases/download/0.6.1/iraven-odin-0.6.1.tgz
+npm install @iraven/odin
 ```
 
 A version of the library has the number of the Odin release whose routes it knows. Below 1.0 a new version may change names, so pin an exact one.
@@ -153,7 +153,7 @@ A function of `raw` whose name ends in `_stream` gives an `EventStream`, to read
 | `npm run e2e` | runs the tests of `e2e` in a browser |
 | `npm run gen` | writes `src/raw` from `api/` |
 
-GitHub runs the checks and the tests for each pull request. A tag such as `0.6.1` runs them again and makes the release.
+GitHub runs the checks and the tests for each pull request. A tag such as `0.7.0` runs them again and makes the release.
 
 `npm run e2e` needs `npm run build` and `npx playwright install` first. `e2e/trace.spec.ts` needs nothing else. `e2e/signin.spec.ts` needs a running Odin with its address in `ODIN_BASE_URL`, a public client in `ODIN_E2E_CLIENT_ID`, and a user in `ODIN_E2E_EMAIL` and `ODIN_E2E_PASSWORD`.
 

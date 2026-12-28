@@ -488,10 +488,10 @@ export function listJobs(
 
 export function createJob(
   http: Http,
-  args: { body: NonNullable<operations['createJob']['requestBody']>['content']['application/json'] },
+  args: { headers?: (NonNullable<operations['createJob']['parameters']['header']>) | undefined; body: NonNullable<operations['createJob']['requestBody']>['content']['application/json'] },
   options?: RequestOptions,
 ): Promise<operations['createJob']['responses'][202]['content']['application/json']> {
-  return http.request({ method: 'POST', path: `/huginn/v1/jobs`, body: args.body, contentType: 'application/json', answer: 'json' }, options);
+  return http.request({ method: 'POST', path: `/huginn/v1/jobs`, headers: args.headers, body: args.body, contentType: 'application/json', idempotent: true, answer: 'json' }, options);
 }
 
 export function getJob(

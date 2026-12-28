@@ -228,6 +228,28 @@ export function createKey(
   return http.request({ method: 'POST', path: `/heimdall/v1/keys`, body: args.body, contentType: 'application/json', answer: 'json' }, options);
 }
 
+export function listKeyScopes(
+  http: Http,
+  options?: RequestOptions,
+): Promise<operations['listKeyScopes']['responses'][200]['content']['application/json']> {
+  return http.request({ method: 'GET', path: `/heimdall/v1/key-scopes`, answer: 'json' }, options);
+}
+
+export function listKeyClients(
+  http: Http,
+  options?: RequestOptions,
+): Promise<operations['listKeyClients']['responses'][200]['content']['application/json']> {
+  return http.request({ method: 'GET', path: `/heimdall/v1/key-clients`, answer: 'json' }, options);
+}
+
+export function removeKeyClient(
+  http: Http,
+  args: { path: NonNullable<operations['removeKeyClient']['parameters']['path']> },
+  options?: RequestOptions,
+): Promise<void> {
+  return http.request({ method: 'DELETE', path: `/heimdall/v1/key-clients/${segment(args.path['id'])}`, answer: 'empty' }, options);
+}
+
 export function getKey(
   http: Http,
   args: { path: NonNullable<operations['getKey']['parameters']['path']> },
@@ -284,6 +306,14 @@ export function passSecondFactor(
   return http.request({ method: 'POST', path: `/heimdall/v1/signin/totp`, body: args.body, contentType: 'application/json', answer: 'json' }, options);
 }
 
+export function chooseNewPassword(
+  http: Http,
+  args: { body: NonNullable<operations['chooseNewPassword']['requestBody']>['content']['application/json'] },
+  options?: RequestOptions,
+): Promise<operations['chooseNewPassword']['responses'][200]['content']['application/json']> {
+  return http.request({ method: 'POST', path: `/heimdall/v1/signin/new-password`, body: args.body, contentType: 'application/json', answer: 'json' }, options);
+}
+
 export function listPasskeys(
   http: Http,
   options?: RequestOptions,
@@ -313,6 +343,21 @@ export function removePasskey(
   options?: RequestOptions,
 ): Promise<void> {
   return http.request({ method: 'DELETE', path: `/heimdall/v1/me/passkeys/${segment(args.path['id'])}`, body: args.body, contentType: 'application/json', answer: 'empty' }, options);
+}
+
+export function showProof(
+  http: Http,
+  options?: RequestOptions,
+): Promise<operations['showProof']['responses'][200]['content']['application/json']> {
+  return http.request({ method: 'GET', path: `/heimdall/v1/me/proof`, answer: 'json' }, options);
+}
+
+export function prove(
+  http: Http,
+  args: { body: NonNullable<operations['prove']['requestBody']>['content']['application/json'] },
+  options?: RequestOptions,
+): Promise<void> {
+  return http.request({ method: 'POST', path: `/heimdall/v1/me/proof`, body: args.body, contentType: 'application/json', answer: 'empty' }, options);
 }
 
 export function newTOTP(

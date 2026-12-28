@@ -59,6 +59,13 @@ export function getPortal(
   return http.request({ method: 'GET', path: `/odin/v1/portal`, answer: 'json' }, options);
 }
 
+export function getProducts(
+  http: Http,
+  options?: RequestOptions,
+): Promise<operations['getProducts']['responses'][200]['content']['application/json']> {
+  return http.request({ method: 'GET', path: `/odin/v1/products`, answer: 'json' }, options);
+}
+
 export function listSettings(
   http: Http,
   args: { query?: (NonNullable<operations['listSettings']['parameters']['query']>) | undefined },

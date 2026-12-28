@@ -453,10 +453,10 @@ export function listTemplateVersions(
 
 export function createTemplateVersion(
   http: Http,
-  args: { path: NonNullable<operations['createTemplateVersion']['parameters']['path']>; body: NonNullable<operations['createTemplateVersion']['requestBody']>['content']['application/json'] },
+  args: { path: NonNullable<operations['createTemplateVersion']['parameters']['path']>; headers?: (NonNullable<operations['createTemplateVersion']['parameters']['header']>) | undefined; body: NonNullable<operations['createTemplateVersion']['requestBody']>['content']['application/json'] },
   options?: RequestOptions,
 ): Promise<operations['createTemplateVersion']['responses'][201]['content']['application/json']> {
-  return http.request({ method: 'POST', path: `/muninn/v1/admin/templates/${segment(args.path['id'])}/versions`, body: args.body, contentType: 'application/json', answer: 'json' }, options);
+  return http.request({ method: 'POST', path: `/muninn/v1/admin/templates/${segment(args.path['id'])}/versions`, headers: args.headers, body: args.body, contentType: 'application/json', idempotent: true, answer: 'json' }, options);
 }
 
 export function changeTemplateVersion(

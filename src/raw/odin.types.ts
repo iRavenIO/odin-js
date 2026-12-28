@@ -119,6 +119,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/odin/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which optional products are on. Public, cacheable for 5 minutes. Only a false that was read means off; an answer that cannot be read means unknown, and a client that enforces policy must then close. */
+        get: operations["getProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/odin/v1/settings": {
         parameters: {
             query?: never;
@@ -145,10 +162,10 @@ export interface paths {
         };
         /** One setting. Needs odin.settings.read. */
         get: operations["getSetting"];
-        /** Writes a setting over the version if_version names, 0 for one never written. Needs odin.settings.write and the write_role of the setting. A field of a resource (odin.resource.*) is refused: PUT /odin/v1/resources/{name} writes it. */
+        /** Writes a setting over the version if_version names, 0 for one never written. Needs odin.settings.write and the write_role of the setting. A field of a resource (odin.resource.*) is refused: PUT /odin/v1/resources/{name} writes it. Unless the setting changes only looks or words, this needs a proof of the person less than 10 minutes old: else forbidden with the reason sign_in_again, the route of Heimdall that takes a proof in proof_at and help in words, or with the reason heimdall_too_old when the token cannot say it. */
         put: operations["putSetting"];
         post?: never;
-        /** Takes a setting back to its default. Needs odin.settings.write and the write_role of the setting. Of a resource (odin.resource.*) only the field that switches it off is taken back, endpoint of a store and host of mail; every other field answers 403 forbidden. */
+        /** Takes a setting back to its default. Needs odin.settings.write and the write_role of the setting. Of a resource (odin.resource.*) only the field that switches it off is taken back, endpoint of a store and host of mail; every other field answers 403 forbidden. A recent proof is asked for as by PUT. */
         delete: operations["deleteSetting"];
         options?: never;
         head?: never;
@@ -197,7 +214,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Test, and save only when the test passed. Every field that is not locked; a secret left out stays as it is. Needs odin.resources.write. */
+        /** Test, and save only when the test passed. Every field that is not locked; a secret left out stays as it is. Needs odin.resources.write. Needs a recent proof, as PUT of a setting does. */
         put: operations["putResource"];
         post?: never;
         delete?: never;
@@ -303,7 +320,7 @@ export interface paths {
         /** The webhook endpoints. Needs odin.webhooks.read. */
         get: operations["listWebhooks"];
         put?: never;
-        /** Makes an endpoint. The secret is in this answer only. Needs odin.webhooks.write. */
+        /** Makes an endpoint. The secret is in this answer only. Needs odin.webhooks.write and a recent proof, as PUT of a setting does. */
         post: operations["createWebhook"];
         delete?: never;
         options?: never;
@@ -321,11 +338,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Removes an endpoint. Needs odin.webhooks.write. */
+        /** Removes an endpoint and the list of its deliveries. Needs odin.webhooks.write and a recent proof. */
         delete: operations["deleteWebhook"];
         options?: never;
         head?: never;
-        /** Changes the address, the types or the switch over the version that was read. Switching on clears failing_since. Needs odin.webhooks.write. */
+        /** Changes the address, the types or the switch over the version that was read. Switching on clears failing_since. Needs odin.webhooks.write, and a recent proof unless it only switches off or changes nothing. */
         patch: operations["changeWebhook"];
         trace?: never;
     };
@@ -338,7 +355,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Replaces the secret. The old one stops at once. Needs odin.webhooks.write. */
+        /** Replaces the secret. The old one stops at once. Needs odin.webhooks.write and a recent proof. */
         post: operations["newWebhookSecret"];
         delete?: never;
         options?: never;
@@ -418,6 +435,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The optional products by name. More can come. */
+        Products: {
+            forseti: components["schemas"]["Product"];
+            brokkr: components["schemas"]["Product"];
+        };
+        Product: {
+            /** @description Whether the installation has the product */
+            enabled: boolean;
+        };
         Event: {
             id: string;
             /** Format: date-time */
@@ -508,7 +534,7 @@ export interface components {
             state: "fresh" | "setup" | "installed";
             version: string;
             /** @description The products that are on. */
-            products: ("heimdall" | "odin" | "huginn" | "saga" | "muninn" | "yggdrasil" | "draupnir")[];
+            products: ("heimdall" | "odin" | "huginn" | "saga" | "muninn" | "vor" | "yggdrasil" | "draupnir")[];
             steps?: {
                 [key: string]: components["schemas"]["Step"];
             };
@@ -1107,6 +1133,62 @@ export interface operations {
                 };
             };
             /** @description store_unavailable or cache_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The optional products */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Products"];
+                };
+            };
+            /** @description invalid_token or invalid_key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description cache_unavailable or store_unavailable: the answer is not known, which never means off */
             503: {
                 headers: {
                     [name: string]: unknown;

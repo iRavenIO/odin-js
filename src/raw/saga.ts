@@ -643,7 +643,7 @@ export function createExperiment(
 
 export function getExperimentsCompare(
   http: Http,
-  args: { query: NonNullable<operations['getExperimentsCompare']['parameters']['query']> },
+  args: { query?: (NonNullable<operations['getExperimentsCompare']['parameters']['query']>) | undefined },
   options?: RequestOptions,
 ): Promise<operations['getExperimentsCompare']['responses'][200]['content']['application/json']> {
   return http.request({ method: 'GET', path: `/saga/v1/experiments/compare`, query: args.query, answer: 'json' }, options);

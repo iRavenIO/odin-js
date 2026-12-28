@@ -464,9 +464,60 @@ export interface paths {
         /** The keys, newest first. No key's string is ever listed. A signed-in member with heimdall.keys.read. */
         get: operations["listKeys"];
         put?: never;
-        /** Make a key of the installation. A signed-in member with heimdall.keys.write who holds every scope asked for. */
+        /** Make a key of the installation. A signed-in member with heimdall.keys.write who holds every scope asked for. brokkr.offer needs act_for_user beside it. */
         post: operations["createKey"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/heimdall/v1/key-scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every scope a key of the installation may hold, by name, with the roles that may give it. A signed-in member with heimdall.keys.read. */
+        get: operations["listKeyScopes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/heimdall/v1/key-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What installation keys belong to, by name, each with the number of its keys that work. These are no clients that sign people in. A signed-in member with heimdall.keys.read. */
+        get: operations["listKeyClients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/heimdall/v1/key-clients/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a key client that has no key that works. Its id is never used again. An owner or an administrator. */
+        delete: operations["removeKeyClient"];
         options?: never;
         head?: never;
         patch?: never;
@@ -575,6 +626,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/heimdall/v1/signin/new-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose a password in place of one that somebody else set, and go on with the sign-in.
+         * @description A refused password is 400 with the details field, min, max and reason: password_rules, or same_password for the one that was given.
+         */
+        post: operations["chooseNewPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/heimdall/v1/me/passkeys": {
         parameters: {
             query?: never;
@@ -622,6 +693,24 @@ export interface paths {
         post?: never;
         /** Remove a passkey, unless it is the last way to sign in. */
         delete: operations["removePasskey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/heimdall/v1/me/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When the person last proved who they are, and what they can prove it with again. */
+        get: operations["showProof"];
+        put?: never;
+        /** The signed-in person proves again who they are, with one of the two; with the code or a recovery code where the account has one. It begins no session. */
+        post: operations["prove"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -935,7 +1024,7 @@ export interface paths {
         /** Users, the newest first. Also attr.<name>=<value>. The deleted only with status=deleted. */
         get: operations["listUsers"];
         put?: never;
-        /** Make an account. Without a password a link to set one is mailed. Attributes and groups also need users.write. */
+        /** Make an account. Without a password a link to set one is mailed. Attributes and groups also need users.write. brokkr_publish is written by a signed-in person only, never by a key, and by a manager only with the right for it. */
         post: operations["addUser"];
         delete?: never;
         options?: never;
@@ -958,7 +1047,7 @@ export interface paths {
         delete: operations["removeUser"];
         options?: never;
         head?: never;
-        /** Change a user over a version. Suspending ends every sign-in and stops the keys. */
+        /** Change a user over a version. Suspending ends every sign-in and stops the keys. brokkr_publish is written by a signed-in person only, never by a key, and by a manager only with the right for it. */
         patch: operations["changeUser"];
         trace?: never;
     };
@@ -1175,16 +1264,24 @@ export interface components {
             scope?: string;
             id_token?: string;
         };
+        /** @description After a lost answer do not send the step again. Read the transaction, a browser with GET /heimdall/v1/signin/transaction/{id} and a program with POST /heimdall/v1/signin/transaction and its secret, and go on from the state it names. When that answers transaction_expired, as it does after signin/finish, begin a new sign-in. */
         Transaction: {
             /** @description What the application asks; empty in mode direct. */
             scopes: string[];
+            /** @description What a scope allows, in one English sentence of plain text that a page escapes, by scope. Only for scopes that the deployment declares. */
+            scope_texts?: {
+                [key: string]: string;
+            };
             transaction: string;
             /** @enum {string} */
             mode: "oidc" | "direct";
             /** @description Only in the answer of signin/start. Send it with every later call for this transaction. */
             transaction_secret?: string;
-            /** @enum {string} */
-            state: "first_factor" | "second_factor" | "verify_email" | "consent" | "ready";
+            /**
+             * @description new_password: the password that passed was set by somebody else. signin/new-password takes the person's own.
+             * @enum {string}
+             */
+            state: "first_factor" | "second_factor" | "new_password" | "verify_email" | "consent" | "ready";
             ways: {
                 password: boolean;
                 email_code: boolean;
@@ -1235,6 +1332,8 @@ export interface components {
             version: number;
             sign_in: {
                 password: boolean;
+                /** @description Somebody else set the password, and it still waits for its first use. */
+                password_given: boolean;
                 passkeys: number;
                 providers: string[];
                 totp: boolean;
@@ -1263,11 +1362,30 @@ export interface components {
             version: number;
             secret?: string;
         };
+        KeyScope: {
+            scope: string;
+            roles: string[];
+            strong: boolean;
+            /**
+             * @description file: declared by the deployment
+             * @enum {string}
+             */
+            source: "code" | "file";
+        };
+        KeyClient: {
+            id: string;
+            name: string;
+            created_by: string;
+            created_at: string;
+            live_keys: number;
+        };
         Key: {
             id: string;
             name: string;
             hint: string;
             owner_user: string | null;
+            /** @description The key client the key belongs to. It is no client that signs people in. */
+            client: string | null;
             scopes: string[];
             expires_at: string | null;
             created_by: string;
@@ -2264,6 +2382,8 @@ export interface operations {
                             name?: string;
                             hint?: string;
                             owner_user?: string | null;
+                            /** @description The key client the key belongs to. It is no client that signs people in. */
+                            client?: string | null;
                             scopes?: string[];
                             expires_at?: string | null;
                             created_by?: string;
@@ -2296,6 +2416,11 @@ export interface operations {
                     scopes: string[];
                     /** Format: date-time */
                     expires_at?: string;
+                    /** @description The key client the key belongs to for life: a new one by name, or one that is there by id. A key that joins one reaches everything that belongs to it in every service, so only an owner or an administrator may give an id. A name that is taken is refused. */
+                    client?: {
+                        id?: string;
+                        name?: string;
+                    };
                 };
             };
         };
@@ -2311,6 +2436,8 @@ export interface operations {
                         name?: string;
                         hint?: string;
                         owner_user?: string | null;
+                        /** @description The key client the key belongs to. It is no client that signs people in. */
+                        client?: string | null;
                         scopes?: string[];
                         expires_at?: string | null;
                         created_by?: string;
@@ -2324,6 +2451,84 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listKeyScopes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scopes. A key with a strong one decides over access by group and attribute in every product, like an administrator. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        scopes: components["schemas"]["KeyScope"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listKeyClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key clients. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key_clients: components["schemas"]["KeyClient"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeKeyClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is removed, now or before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -2350,6 +2555,8 @@ export interface operations {
                         name?: string;
                         hint?: string;
                         owner_user?: string | null;
+                        /** @description The key client the key belongs to. It is no client that signs people in. */
+                        client?: string | null;
                         scopes?: string[];
                         expires_at?: string | null;
                         created_by?: string;
@@ -2566,6 +2773,41 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    chooseNewPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    transaction: string;
+                    transaction_secret?: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listPasskeys: {
         parameters: {
             query?: never;
@@ -2686,6 +2928,63 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    showProof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Null when it is not known. password and code are for the call below. passkey and email_code are for a new sign-in with prompt=login. link_by_mail is POST /heimdall/v1/password/forgot, which sets a password to prove with. link_by_command is the same link, made by whoever runs the installation. With a time-based code only code and passkey are named. The act that was refused is sent again with a new Idempotency-Key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        proven_at?: string | null;
+                        ways?: ("password" | "code" | "passkey" | "email_code" | "link_by_mail" | "link_by_command")[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    prove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password?: string;
+                    code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. It stands for 10 minutes. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -3384,6 +3683,8 @@ export interface operations {
                             name?: string;
                             hint?: string;
                             owner_user?: string | null;
+                            /** @description The key client the key belongs to. It is no client that signs people in. */
+                            client?: string | null;
                             scopes?: string[];
                             expires_at?: string | null;
                             created_by?: string;
@@ -3413,7 +3714,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    /** @description of huginn.call, muninn.user and saga.ingest; huginn.call when left out. saga.ingest sends records of calls and reads nothing; no application may have it */
+                    /** @description of huginn.call, muninn.user, forseti.effective, brokkr.index, brokkr.offer, saga.ingest and vor.send; huginn.call when left out. brokkr.offer offers a version at Brokkr and is refused with 403 to a user who may not publish there; no application may have it. forseti.effective reads the policy that holds for the user, brokkr.index the skills that are shared with them. saga.ingest sends records of calls, vor.send the records of a device, and neither reads content; no application may have these two. Also the scopes that the deployment declares for such keys */
                     scopes?: string[];
                     expires_at?: string;
                 };
@@ -3431,6 +3732,8 @@ export interface operations {
                         name?: string;
                         hint?: string;
                         owner_user?: string | null;
+                        /** @description The key client the key belongs to. It is no client that signs people in. */
+                        client?: string | null;
                         scopes?: string[];
                         expires_at?: string | null;
                         created_by?: string;
@@ -4040,8 +4343,8 @@ export interface operations {
                     direct_signin?: boolean;
                     /** @description The installation's own app: its own screens give all its scopes without a page of consent. Only the owner sets it, on a public client with direct_signin; every change of such a client is then the owner's. */
                     own_app?: boolean;
-                    /** @description What the application may ask for. Holds openid. */
-                    scopes?: ("openid" | "email" | "profile" | "offline_access" | "huginn.call" | "muninn.user")[];
+                    /** @description What the application may ask for: openid, email, profile, offline_access, huginn.call, muninn.user, forseti.effective, brokkr.index, and the scopes that the deployment declares for applications. Holds openid. */
+                    scopes?: string[];
                 };
             };
         };
@@ -4111,8 +4414,8 @@ export interface operations {
                     direct_signin?: boolean;
                     /** @description The installation's own app: its own screens give all its scopes without a page of consent. Only the owner sets it, on a public client with direct_signin; every change of such a client is then the owner's. */
                     own_app?: boolean;
-                    /** @description What the application may ask for. Holds openid. */
-                    scopes?: ("openid" | "email" | "profile" | "offline_access" | "huginn.call" | "muninn.user")[];
+                    /** @description What the application may ask for: openid, email, profile, offline_access, huginn.call, muninn.user, forseti.effective, brokkr.index, and the scopes that the deployment declares for applications. Holds openid. */
+                    scopes?: string[];
                 };
             };
         };
